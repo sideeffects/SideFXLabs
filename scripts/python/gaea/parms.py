@@ -31,6 +31,7 @@ GAEA_OPTIONAL_TAG = "gaea_optional"
 OPTIONAL_LABEL_SUFFIX = " (optional)"
 
 TERRAIN_PATH_ENV = "GAEA_TERRAIN_PATH"
+SHIPPED_TERRAIN_FOLDER = "$SIDEFXLABS/misc/gaea"
 
 _BINDING_MENU_SCRIPT = """import terraintoolutils
 return terraintoolutils.buildNameMenu(kwargs['node'], 0)"""
@@ -40,8 +41,9 @@ return parms.cable_menu(kwargs['node'])"""
 
 _CABLE_CALLBACK = "kwargs['node'].hm().OnBindingChanged(kwargs)"
 
-TERRAIN_MENU_SCRIPT = """from gaea import parms
-return parms.terrain_menu()"""
+# The COP lists only the files it can build.
+COP_TERRAIN_MENU_SCRIPT = """from gaea import parms, pipeline
+return parms.terrain_menu(pipeline.COP_GAEA_MAJOR)"""
 
 # HScript for the scene name, then the node path with "/" replaced by "_". The path is unique and
 # survives a reload, unlike opid(). The scene name keeps versions saved side by side apart.
@@ -258,23 +260,38 @@ def cache_id_template() -> hou.StringParmTemplate:
     return template
 
 
-def terrain_menu() -> typing.List[str]:
-    """Token/label pairs for the .terrain files in the folders GAEA_TERRAIN_PATH lists."""
+def _saved_before(path: str, major: int) -> bool:
+    """A file that cannot be read stays listed, so that picking it reports why."""
+    try:
+        return TerrainFile(path).version.major < major
+    except (errors.GaeaError, ValueError):
+        return False
+
+
+def terrain_menu(minimum_major: int = 0) -> typing.List[str]:
+    """Token/label pairs for the .terrain files in the folders GAEA_TERRAIN_PATH lists, then the
+    samples shipped with Labs, leaving out files last saved by a Gaea older than minimum_major.
+    Tokens keep the folder as written, so a scene that picked one still finds it once
+    $SIDEFXLABS points at another Labs install."""
     menu = []
     seen_paths = set()
     seen_labels = set()
-    for folder in os.environ.get(TERRAIN_PATH_ENV, "").split(os.pathsep):
-        folder = os.path.expandvars(folder.strip())
+    folders = os.environ.get(TERRAIN_PATH_ENV, "").split(os.pathsep) + [SHIPPED_TERRAIN_FOLDER]
+    for folder in folders:
+        folder = folder.strip()
         try:
-            names = sorted(os.listdir(folder)) if folder else []
+            names = sorted(os.listdir(os.path.expandvars(folder))) if folder else []
         except OSError:
             continue
         for name in names:
-            path = os.path.join(folder, name)
-            key = os.path.normcase(os.path.normpath(path))
+            path = os.path.join(folder, name).replace(os.sep, "/")
+            expanded = os.path.expandvars(path)
+            key = os.path.normcase(os.path.normpath(expanded))
             if not name.lower().endswith(".terrain") or key in seen_paths:
                 continue
             seen_paths.add(key)
+            if minimum_major and _saved_before(expanded, minimum_major):
+                continue
             label = os.path.splitext(name)[0]
             if label in seen_labels:
                 label = f"{label}  ({os.path.basename(os.path.dirname(path))})"

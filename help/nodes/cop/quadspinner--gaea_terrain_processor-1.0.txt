@@ -1,0 +1,121 @@
+= Gaea Terrain Processor =
+
+#type:      node
+#context:   cop
+#internal:  quadspinner::gaea_terrain_processor::1.0
+#icon:      /labs_icons/gaea.svg
+
+""" Runs a Gaea 3 terrain file on layers in a Copernicus network. """
+
+This node builds a `.terrain` file saved in Gaea 3. It takes one cable in and returns one cable: the layers on the incoming cable that the terrain file needs go to Gaea, Gaea's SwarmHost runs the file in the background, and the layers Gaea returns come out on the output cable. Each build is cached on disk.
+
+NOTE:
+    This node reads Gaea 3 files and builds with Gaea 3 only. To build a Gaea 2.2 file, open it in Gaea 3 and save it, or use the [Gaea Terrain Processor SOP|Node:sop/quadspinner--gaea_terrain_processor-1.0], which takes both.
+
+NOTE:
+    This tool is maintained by QuadSpinner. For support, please reach out to [QuadSpinner|https://quadspinner.com/Support].
+
+== Requirements ==
+
+- Windows. Gaea is only available on Windows.
+- Gaea 3, with a Professional license or higher.
+
+== Preparing a terrain file ==
+
+The node only sees what the terrain file exposes as automation variables in Gaea:
+
+- Each exposed node property becomes a parameter on this node.
+- Each exposed Import node is a layer the node sends to Gaea, and each exposed Export node is a layer Gaea sends back. Either kind can be marked optional. A file can have up to 8 inputs and 16 outputs.
+
+Labs ships two Gaea 3 sample files in `$SIDEFXLABS/misc/gaea`, listed in the __Gaea Terrain File__ menu:
+
+- __SimpleErosion-Gaea-3__ erodes a height layer, and can also return the erosion's flow, wear and deposit masks.
+- __ColorErosion__ erodes a colour layer, and takes an optional height layer.
+
+== Using the node ==
+
+# Add the node from the __Gaea__ submenu of the Tab menu. It comes with a [Cable Pack|Node:cop/cablepack] in front of it and a [Cable Unpack|Node:cop/cableunpack] behind it.
+# Choose a file from the __Gaea Terrain File__ menu, or browse to one. The node reads the file and generates its parameters.
+# On the Cable Pack, name each layer you connect after the terrain file's input, for example `InHeight`. The __To Gaea__ bindings default to those names, so matching layers need no other setup.
+# Set the parameters on the __Gaea Parameters__ tab, then click __Cook__. The layers Gaea returns come out on the output cable, named after the __From Gaea__ bindings.
+
+== Layers and resolution ==
+
+Send heights and masks as single-channel layers, and colours as RGB layers. Gaea's results come back as Height, Mask or Color layers, depending on what each Export node writes.
+
+With layers connected, the node builds at their resolution. They must be square, 512, 1024, 2048, 4096 or 8192 pixels across, and all the same size. With no layers connected, it builds at the Copernicus network's resolution, which must be one of those sizes too. Change it with __Set Resolution__ on the network.
+
+@parameters
+    Gaea Terrain File:
+        #id: terrain_file
+        The `.terrain` file to build, saved in Gaea 3. Choosing a file generates its parameters.
+
+        The menu lists the Gaea 3 `.terrain` files in the folders named by the `GAEA_TERRAIN_PATH` environment variable, followed by the samples shipped with Labs. Separate several folders the way `PATH` does, with `;` on Windows, for example in `houdini.env`:
+
+        {{{
+        GAEA_TERRAIN_PATH = "D:/Studio/Terrains;$HOME/Terrains"
+        }}}
+
+        You can also type or browse to a file anywhere.
+
+    Generate Parameters:
+        #id: generate_parameters
+        Reads the terrain file again, and rebuilds the __Gaea Parameters__ and __Gaea Layer Bindings__ tabs from it. Click this after you save changes to the file in Gaea.
+
+    Cook:
+        #id: execute
+        Builds the terrain file with the current input, parameters and bindings, and replaces the cached build.
+
+    Auto Cook:
+        #id: autocook
+        When on, the node builds every time it cooks, so any change to the input or the parameters starts a new build.
+
+        When off, the node builds only when it has no cached build yet, or when you click __Cook__. Otherwise it reads the cached build, even after the input or the parameters change.
+
+    == Gaea Parameters ==
+
+    Parameters:
+        The variables the terrain file exposes, grouped as they are in Gaea. Each parameter's tooltip is the one written in Gaea.
+
+    == Gaea Layer Bindings ==
+
+    To Gaea:
+        For each layer the terrain file takes in, the name of the layer on the incoming cable to send to Gaea. Defaults to the name the layer has in Gaea. The menu lists the layers on the incoming cable.
+
+        A layer marked __(optional)__ can be left out. If the cable has no layer by the name given, or the name is empty, Gaea builds without it.
+
+    From Gaea:
+        For each layer the terrain file returns, the name it gets on the output cable. Defaults to the name the layer has in Gaea.
+
+        A layer marked __(optional)__ is only built when you give it a name. Leave it empty to save build time, and to keep it off the output cable.
+
+    == Advanced ==
+
+    Extra Data:
+        #id: extra_data
+        Keeps apart the builds of this node that share one cache folder. When the node cooks several times with different inputs, as in PDG or a feedback loop, set this to a value that is unique for each cook, such as the iteration number or the work item's index. Defaults to `$OS`, the node's name.
+
+    Cache ID:
+        #id: cache_id
+        The folder inside __Cache Directory__ where this node keeps its cache. The default combines the scene's name with the node's path, so that no two Gaea nodes, and no two versions of a scene, share a cache. Give two nodes the same ID only when you want them to share one.
+
+    Cache Directory:
+        #id: cachedir
+        Where the node keeps its builds: the layers sent to and returned by Gaea, the parameter values, and Gaea's log, `gaea_swarm_<Extra Data>.log`. When a build fails, the node's error says why, and the log has Gaea's side of it. Deleting the cache makes the node build again.
+
+    Custom Gaea.SwarmHost.exe:
+        #id: custom_swarm_exe
+        When on, the node builds with the `Gaea.SwarmHost.exe` you choose, which must belong to Gaea 3. When off, it uses the newest Gaea 3 it finds in the Windows registry.
+
+@inputs
+    Gaea In:
+        A cable holding the layers the __To Gaea__ bindings name. Build it with a [Cable Pack|Node:cop/cablepack].
+
+@outputs
+    Gaea Out:
+        A cable holding the layers Gaea returned, named after the __From Gaea__ bindings. Take them apart with a [Cable Unpack|Node:cop/cableunpack].
+
+@related
+- [Gaea Terrain Processor SOP|Node:sop/quadspinner--gaea_terrain_processor-1.0], which also builds Gaea 2.2 files.
+- [Cable Pack|Node:cop/cablepack]
+- [Cable Unpack|Node:cop/cableunpack]

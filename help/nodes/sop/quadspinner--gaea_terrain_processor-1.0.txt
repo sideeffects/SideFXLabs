@@ -3,13 +3,11 @@
 #type:      node
 #context:   sop
 #internal:  quadspinner::gaea_terrain_processor::1.0
-#icon:      gaea
+#icon:      /labs_icons/gaea.svg
 
-""" This bridge allows you to run .terrain files from Gaea inside Houdini. """
+""" Runs a Gaea terrain file on a heightfield as part of your SOP network. """
 
-This sop allows you to execute .terrain files authored in Gaea 2.2.0.0 or newer as part of your sop network.
-After authoring .terrain files with inputs, outputs and parameters configured, you can generate the corresponding parameters on this node.
-Upon configuring your parameters, you can bind in and outputs and cook the node. This will run Gaea Swarm in the background and produce a local cache on disk.
+This node builds a `.terrain` file saved in Gaea 2.2 or Gaea 3. It sends layers of the input heightfield to Gaea, runs the file with Gaea's SwarmHost in the background, and writes the layers Gaea returns onto the heightfield. Each build is cached on disk.
 
 NOTE:
     This node replaces [Labs Gaea Tor Processor SOP|Node:sop/labs--gaea_tor_processor], which will be removed in Houdini 23.0.
@@ -17,36 +15,105 @@ NOTE:
 NOTE:
     This tool is maintained by QuadSpinner. For support, please reach out to [QuadSpinner|https://quadspinner.com/Support].
 
+== Requirements ==
+
+- Windows. Gaea is only available on Windows.
+- Gaea 2.2 or Gaea 3, with a Professional license or higher.
+
+The node builds each file with the Gaea version that last saved it: a Gaea 2 file with Gaea 2, and a Gaea 3 file with Gaea 3. If that version is not installed, it uses the newest one that is. To build with a SwarmHost of your choice, use __Custom Gaea.SwarmHost.exe__.
+
+== Preparing a terrain file ==
+
+The node only sees what the terrain file exposes as automation variables in Gaea:
+
+- Each exposed node property becomes a parameter on this node.
+- Each exposed input (an Import node in Gaea 3, a File node in Gaea 2.2) is a layer Houdini sends to Gaea, and each exposed Export node is a layer Gaea sends back. Gaea 3 can mark either kind optional.
+
+Labs ships three sample files in `$SIDEFXLABS/misc/gaea`, listed in the __Gaea Terrain File__ menu:
+
+- __SimpleErosion-Gaea-3__ erodes a height layer, and can also return the erosion's flow, wear and deposit masks.
+- __SimpleErosion-Gaea-2__ is an erosion graph saved in Gaea 2.2.
+- __ColorErosion__ erodes a colour layer, and takes an optional height layer.
+
+== Using the node ==
+
+# Choose a file from the __Gaea Terrain File__ menu, or browse to one. The node reads the file and generates its parameters.
+# On the __Gaea Layer Bindings__ tab, name the heightfield layers to send under __To Gaea__, and the layers to write under __From Gaea__.
+# Set the parameters on the __Gaea Parameters__ tab, then click __Cook__.
+
 @parameters
-    Gaea 2.2 Terrain File:
+    Gaea Terrain File:
         #id: terrain_file
-        Path to a .terrain file on disk with exposed parameters, inputs and outputs.
-    
+        The `.terrain` file to build, saved in Gaea 2.2 or Gaea 3. Choosing a file generates its parameters.
+
+        The menu lists the `.terrain` files in the folders named by the `GAEA_TERRAIN_PATH` environment variable, followed by the samples shipped with Labs. Separate several folders the way `PATH` does, with `;` on Windows, for example in `houdini.env`:
+
+        {{{
+        GAEA_TERRAIN_PATH = "D:/Studio/Terrains;$HOME/Terrains"
+        }}}
+
+        You can also type or browse to a file anywhere.
+
     Generate Parameters:
         #id: generate_parameters
-        When pressed, will generate a parameter interface containing the exposed parameters, inputs and outputs for the specified .terrain file.
-    
+        Reads the terrain file again, and rebuilds the __Gaea Parameters__ and __Gaea Layer Bindings__ tabs from it. Click this after you save changes to the file in Gaea.
+
     Cook:
         #id: execute
-        When pressed, will invalidate the local cache and recook the .terrain file with the current parameters, inputs and outputs.
-    
+        Builds the terrain file with the current input, parameters and bindings, and replaces the cached build.
+
     Auto Cook:
         #id: autocook
-        When checked, the node will automatically recook when inputs or parameters change. When disabled, will only read from the local cache on disk and not recook during any changes in inputs or parameters.
-    
+        When on, the node builds every time it cooks, so any change to the input or the parameters starts a new build.
+
+        When off, the node builds only when it has no cached build yet, or when you click __Cook__. Otherwise it reads the cached build, even after the input or the parameters change.
+
+    == Gaea Parameters ==
+
+    Parameters:
+        The variables the terrain file exposes, grouped as they are in Gaea. Each parameter's tooltip is the one written in Gaea.
+
+    == Gaea Layer Bindings ==
+
+    To Gaea:
+        For each layer the terrain file takes in, the heightfield layer to send to Gaea. To send a colour, name its three layers, for example `color.r color.g color.b`.
+
+        A layer marked __(optional)__ can be left out. If the input has no layer by the name given, Gaea builds without it.
+
+    From Gaea:
+        For each layer the terrain file returns, the heightfield layer to write it to. The node creates the layer if the input does not have it, and replaces it if it does. A colour bound to one name, for example `color`, is written to `color.r`, `color.g` and `color.b`. Use [Gaea Terrain Color Visualizer|Node:sop/quadspinner--gaea_terrain_color_visualizer-1.0] to see it in the viewport.
+
+        A layer marked __(optional)__ is only built when you give it a name. Leave it empty to save build time.
+
     == Advanced ==
+
     Extra Data:
         #id: extra_data
-        The value specified in this parameter is used for constructing the cache id on disk. It is therefore important to configure this with a unique value when using PDG or Foreach loops to cook this node. For example the iteration number, or a unique value for the active workitem.
-    
+        Keeps apart the builds of this node that share one cache folder. When the node cooks several times with different inputs, as in PDG or a For-Each loop, set this to a value that is unique for each cook, such as the iteration number or the work item's index. Defaults to `$OS`, the node's name.
+
+    Cache ID:
+        #id: cache_id
+        The folder inside __Cache Directory__ where this node keeps its cache. The default combines the scene's name with the node's path, so that no two Gaea nodes, and no two versions of a scene, share a cache. Give two nodes the same ID only when you want them to share one.
+
     Cache Directory:
         #id: cachedir
-        The directory in which the local cache for the Gaea process will be stored. If you delete this cache, the node will need to recook.
-    
+        Where the node keeps its builds: the layers sent to and returned by Gaea, the parameter values, and Gaea's log, `gaea_swarm_<Extra Data>.log`. When a build fails, the node's error says why, and the log has Gaea's side of it. Deleting the cache makes the node build again.
+
     Custom Gaea.SwarmHost.exe:
         #id: custom_swarm_exe
-	When enabled, this allows you to specify the executable that should be used to run Gaea Swarm. If disabled, the plugin will look in the registry where Gaea is installed.
+        When on, the node builds with the `Gaea.SwarmHost.exe` you choose. When off, it finds the installed Gaea versions in the Windows registry, and picks one as described under [Requirements|#requirements].
 
+@inputs
+    Heightfield In:
+        The heightfield whose layers the __To Gaea__ bindings name. It must be square, 512, 1024, 2048, 4096 or 8192 voxels across, with every layer the same size.
+
+@outputs
+    Heightfield Out:
+        The input heightfield, with the __From Gaea__ layers written onto it.
 
 @examples
 - [Example File|https://github.com/sideeffects/SideFXLabsExamples/tree/main/examples/gaea_terrain_processor/gaea_terrain_processor.1.0.hip]
+
+@related
+- [Gaea Terrain Color Visualizer|Node:sop/quadspinner--gaea_terrain_color_visualizer-1.0]
+- [Gaea Terrain Processor COP|Node:cop/quadspinner--gaea_terrain_processor-1.0], which builds Gaea 3 files in Copernicus.
