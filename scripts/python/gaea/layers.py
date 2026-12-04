@@ -214,10 +214,10 @@ class SopLayers:
         elif len(names) != 3:
             names = [f"{names[0]}.{component}" for component in "rgb"]
         for index, name in enumerate(names):
-            volume = self._volume(name) if name in self._names else self._create(name, layer)
+            volume = self._volume(name) if name in self._names else self._create(name)
             volume.setAllVoxelsFromString(np.ascontiguousarray(layer.channel(index)))
 
-    def _create(self, name: str, layer: Layer) -> hou.Volume:
+    def _create(self, name: str) -> hou.Volume:
         verb = hou.sopNodeTypeCategory().nodeVerbs()["volume"]
         verb.setParms(
             {
@@ -234,8 +234,7 @@ class SopLayers:
         verb.execute(holder, [])
         created = holder.prims()[0]
         created.setIntrinsicValue("transform", self._transform)
-        is_mask = layer.intent in (RenderIntent.MASK, RenderIntent.COLOR)
-        created.setIntrinsicValue("volumevisualmode", "smoke" if is_mask else "heightfield")
+        created.setIntrinsicValue("volumevisualmode", "heightfield" if name == "height" else "smoke")
         self.geometry.merge(holder)
         self._refresh()
         return self._volume(name)

@@ -87,7 +87,11 @@ def _bindings(node: hou.Node, direction: str) -> typing.List[typing.Tuple[str, s
     try:
         found = node.parmsInFolder((parms.BINDINGS_FOLDER_LABEL, direction))
     except hou.OperationFailed as exc:
-        raise errors.GaeaParameterError.no_parameters() from exc
+        # A file with no layers in one direction, such as a generator with no inputs, has no
+        # folder for it.
+        if node.parmTemplateGroup().find(parms.BINDINGS_FOLDER) is None:
+            raise errors.GaeaParameterError.no_parameters() from exc
+        return []
     return [
         (parms.gaea_name_for_parm(parm), parm.evalAsString(), parms.is_optional_parm(parm))
         for parm in found

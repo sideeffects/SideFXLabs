@@ -10,7 +10,7 @@ import typing
 
 import hou
 
-from gaea import errors
+from gaea import errors, install
 from gaea.terrain_file import GaeaVariable, TerrainFile
 
 PARMS_FOLDER = "gaea_generated_parms"
@@ -31,6 +31,7 @@ GAEA_OPTIONAL_TAG = "gaea_optional"
 OPTIONAL_LABEL_SUFFIX = " (optional)"
 
 TERRAIN_PATH_ENV = "GAEA_TERRAIN_PATH"
+GAEA_PRESET_FOLDER = os.path.join("Resources", "Houdini")
 SHIPPED_TERRAIN_FOLDER = "$SIDEFXLABS/misc/gaea"
 
 _BINDING_MENU_SCRIPT = """import terraintoolutils
@@ -270,13 +271,18 @@ def _saved_before(path: str, major: int) -> bool:
 
 def terrain_menu(minimum_major: int = 0) -> typing.List[str]:
     """Token/label pairs for the .terrain files in the folders GAEA_TERRAIN_PATH lists, then the
-    samples shipped with Labs, leaving out files last saved by a Gaea older than minimum_major.
-    Tokens keep the folder as written, so a scene that picked one still finds it once
-    $SIDEFXLABS points at another Labs install."""
+    presets each installed Gaea ships for Houdini, then the samples shipped with Labs, leaving out
+    files last saved by a Gaea older than minimum_major. Tokens keep the folder as written, so a
+    scene that picked one still finds it once $SIDEFXLABS points at another Labs install."""
     menu = []
     seen_paths = set()
     seen_labels = set()
-    folders = os.environ.get(TERRAIN_PATH_ENV, "").split(os.pathsep) + [SHIPPED_TERRAIN_FOLDER]
+    try:
+        presets = [os.path.join(found.path, GAEA_PRESET_FOLDER) for found in install.find_installs()]
+    except errors.GaeaPlatformError:
+        presets = []
+    folders = (os.environ.get(TERRAIN_PATH_ENV, "").split(os.pathsep) + presets
+               + [SHIPPED_TERRAIN_FOLDER])
     for folder in folders:
         folder = folder.strip()
         try:
@@ -294,7 +300,7 @@ def terrain_menu(minimum_major: int = 0) -> typing.List[str]:
                 continue
             label = os.path.splitext(name)[0]
             if label in seen_labels:
-                label = f"{label}  ({os.path.basename(os.path.dirname(path))})"
+                label = f"{label}  ({os.path.dirname(path)})"
             seen_labels.add(label)
             menu.extend((path, label))
     return menu
