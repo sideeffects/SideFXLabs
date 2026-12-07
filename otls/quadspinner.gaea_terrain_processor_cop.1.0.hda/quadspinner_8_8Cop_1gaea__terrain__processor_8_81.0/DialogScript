@@ -1,0 +1,101 @@
+# Dialog script for quadspinner::gaea_terrain_processor::1.0 automatically generated
+
+{
+    name	quadspinner::gaea_terrain_processor::1.0
+    script	quadspinner::gaea_terrain_processor::1.0
+    label	"Gaea Terrain Processor"
+
+    input	src	"Gaea In"
+    output	dst	"Gaea Out"
+    signature	default	Default	{ Cable }	{ Cable }
+
+    help {
+    }
+
+    parm {
+        name    "terrain_file"
+        label   "Gaea Terrain File"
+        type    file
+        joinnext
+        default { "" }
+        help    "A terrain file saved in Gaea 3. This node reads Gaea 3 files and builds with Gaea 3 only; the Gaea Terrain Processor SOP also takes Gaea 2.2."
+        menureplace {
+            [ "from gaea import parms, pipeline" ]
+            [ "return parms.terrain_menu(pipeline.COP_GAEA_MAJOR)" ]
+            language python
+        }
+        parmtag { "script_callback" "kwargs['node'].hm().OnTerrainFileChanged(kwargs)" }
+        parmtag { "script_callback_language" "python" }
+    }
+    parm {
+        name    "generate_parameters"
+        label   "Generate Parameters"
+        type    button
+        default { "0" }
+        parmtag { "script_callback" "kwargs['node'].hm().GenerateParms(kwargs)" }
+        parmtag { "script_callback_language" "python" }
+    }
+    parm {
+        name    "execute"
+        label   "Cook"
+        type    button
+        joinnext
+        default { "0" }
+        parmtag { "script_callback" "kwargs['node'].hm().ManualCook(kwargs)" }
+        parmtag { "script_callback_language" "python" }
+    }
+    parm {
+        name    "autocook"
+        label   "Auto Cook"
+        type    toggle
+        default { "0" }
+    }
+    parm {
+        name    "cook_serial"
+        label   "Cook Serial"
+        type    integer
+        invisible
+        default { "0" }
+        range   { 0 10 }
+    }
+    groupcollapsible {
+        name    "folder0"
+        label   "Advanced"
+
+        parm {
+            name    "extra_data"
+            label   "Extra Data"
+            type    string
+            default { "$OS" }
+        }
+        parm {
+            name    "cache_id"
+            label   "Cache ID"
+            type    string
+            default { "$HIPNAME/`substr(strreplace(opfullpath(\".\"), \"/\", \"_\"), 1, 1000)`" }
+            help    "The folder inside the Cache Directory that this node caches in. Defaults to the scene's name and the node's path, so no two Gaea nodes, and no two versions of a scene, share a cache; give two nodes the same ID only to make them."
+        }
+        parm {
+            name    "cachedir"
+            label   "Cache Directory"
+            type    directory
+            default { "$HIP/gaea_cache/" }
+        }
+        parm {
+            name    "custom_swarm_exe"
+            label   "Custom Gaea.SwarmHost.exe"
+            type    toggle
+            joinnext
+            default { "0" }
+        }
+        parm {
+            name    "swarm_exe"
+            label   "Exe"
+            type    file
+            nolabel
+            default { "" }
+            disablewhen "{ custom_swarm_exe == 0 }"
+        }
+    }
+
+}
