@@ -1,22 +1,23 @@
-from gaea import processing_utils 
-from importlib import reload
+"""Callbacks for the Gaea node's interface.
+
+Deliberately a forwarding layer only, and identical in the SOP and COP assets. Code embedded in an
+HDA cannot be grepped, diffed or tested, so the logic lives in scripts/python/gaea instead.
+"""
+
+from gaea import pipeline
+
+
+def OnTerrainFileChanged(kwargs):
+    pipeline.on_terrain_file_changed(kwargs["node"])
 
 
 def GenerateParms(kwargs):
-    ##### DEBUGGING ONLY #####
-    reload(processing_utils)
-    
-    
-    node = kwargs['node']
-    terrain_file = node.parm("terrain_file").evalAsString()
-    gaea_terrain_definition = processing_utils.GaeaTerrainDefinition(terrain_file=terrain_file)
-    
-    processing_utils.set_houdini_parm_templategroup(node, gaea_terrain_definition)
+    pipeline.generate_parms(kwargs["node"])
+
+
+def OnBindingChanged(kwargs):
+    pipeline.sync_cable_bindings(kwargs["node"])
+
 
 def ManualCook(kwargs):
-    try:
-        node = kwargs['node']
-        node.node("COOKING_ENGINE").cook(force=True)
-        node.node("IMPORT_ENGINE").cook(force=True)
-    except hou.Error as e:
-        raise e
+    pipeline.manual_cook(kwargs["node"])
