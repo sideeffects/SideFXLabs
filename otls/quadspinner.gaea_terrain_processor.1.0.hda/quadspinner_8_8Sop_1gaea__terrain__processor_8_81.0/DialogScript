@@ -3,7 +3,7 @@
 {
     name	quadspinner::gaea_terrain_processor::1.0
     script	quadspinner::gaea_core::1.0
-    label	"Gaea  Terrain Processor"
+    label	"Gaea Terrain Processor"
 
     help {
 	""
@@ -17,10 +17,16 @@
 
     parm {
         name    "terrain_file"
-        label   "Gaea 2.2 Terrain File"
+        label   "Gaea Terrain File"
         type    file
         joinnext
         default { "" }
+        menureplace {
+            [ "from gaea import parms" ]
+            [ "return parms.terrain_menu()" ]
+            language python
+        }
+        parmtag { "script_callback" "kwargs['node'].hm().OnTerrainFileChanged(kwargs)" }
         parmtag { "script_callback_language" "python" }
     }
     parm {
@@ -47,9 +53,18 @@
         default { "0" }
         parmtag { "script_callback_language" "python" }
     }
+    parm {
+        name    "cook_serial"
+        label   "Cook Serial"
+        type    integer
+        invisible
+        default { "0" }
+        range   { 0 10 }
+    }
     groupcollapsible {
         name    "folder0"
         label   "Advanced"
+        grouptag { "group_type" "collapsible" }
 
         parm {
             name    "extra_data"
@@ -57,6 +72,13 @@
             type    string
             default { "$OS" }
             parmtag { "script_callback_language" "python" }
+        }
+        parm {
+            name    "cache_id"
+            label   "Cache ID"
+            type    string
+            default { "$HIPNAME/`substr(strreplace(opfullpath(\".\"), \"/\", \"_\"), 1, 1000)`" }
+            help    "The folder inside the Cache Directory that this node caches in. Defaults to the scene's name and the node's path, so no two Gaea nodes, and no two versions of a scene, share a cache; give two nodes the same ID only to make them."
         }
         parm {
             name    "cachedir"
@@ -86,13 +108,13 @@
 
     parm {
         name    "sepparm2"
-        label   "Separator"
+        label   ""
         type    separator
         default { "" }
     }
     parm {
         name    "sepparm"
-        label   "Spacer"
+        label   ""
         type    separator
         default { "" }
         parmtag { "sidefx::layout_height" "small" }
